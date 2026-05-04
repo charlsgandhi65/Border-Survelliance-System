@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Secure Login | AI Border Surveillance</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <main class="page-center">
+    <section class="card login-card">
+      <h1 class="title">🔒 AI Border Surveillance</h1>
+      <p class="subtitle">🛡️ Secure Access Portal</p>
+
+      {% include '_system_alert.html' %}
+
+      {% if error %}
+        <p style="color: #b42318; margin-top: 0;">{{ error }}</p>
+      {% endif %}
+
+      <form method="POST" action="{{ url_for('login') }}">
+        <div class="field">
+          <label for="username">Username</label>
+          <input type="text" id="username" name="username" placeholder="Enter your username" required>
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" placeholder="Enter your password" required>
+        </div>
+
+        <div class="field">
+          <label for="role">Role</label>
+          <select id="role" name="role" required>
+            <option value="" disabled selected>Select role</option>
+            <option value="admin">Admin</option>
+            <option value="operator">Operator</option>
+          </select>
+        </div>
+
+        <button class="btn" type="submit">Access System</button>
+      </form>
+    </section>
+  </main>
+  <script src="{{ url_for('static', filename='js/system_alert.js') }}" defer></script>
+</body>
+</html>

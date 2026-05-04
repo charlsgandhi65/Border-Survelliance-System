@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Upload | AI Border Surveillance</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='4') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/maplibre/maplibre-gl.css', v='3.6.2') }}">
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">🛡️ Border AI Console</div>
+      <a class="nav-link" href="{{ url_for('dashboard') }}">Dashboard</a>
+      <a class="nav-link active" href="/upload_page">Upload Image</a>
+      {% if user_role == "admin" %}
+      <a class="nav-link" href="/logs">Incident Logs</a>
+      {% endif %}
+      <a class="nav-link" href="{{ url_for('logout') }}">Logout</a>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <strong>Secure Evidence Upload</strong>
+        <span>Operator Console</span>
+      </header>
+
+      <main class="content">
+        {% include '_system_alert.html' %}
+
+        <section class="card" style="padding: 20px; margin-bottom: 16px;">
+          {% if error %}
+            <div class="error-banner">{{ error }}</div>
+          {% endif %}
+          <form method="POST" enctype="multipart/form-data">
+            <div id="dropZone" class="upload-box">
+              <p style="margin: 0 0 10px;">Drag and drop image here</p>
+              <p class="subtitle" style="margin: 0 0 12px;">or select manually</p>
+              <input id="fileInput" type="file" name="image" accept=".jpg,.jpeg,.png,.webp,.JPG,.JPEG,.PNG,.WEBP,image/jpeg,image/png,image/webp" required>
+            </div>
+
+            <button class="btn" type="submit">Upload & Analyze</button>
+          </form>
+        </section>
+
+        <section class="card" style="padding: 20px;">
+          <div id="coordData" data-lat="{{ latitude if latitude is not none else '' }}" data-lon="{{ longitude if longitude is not none else '' }}" style="display: none;"></div>
+          <div class="result-grid">
+            <div>
+              {% if image_url %}
+                <img class="preview" src="{{ image_url }}" alt="Uploaded preview">
+              {% else %}
+                <img id="preview" class="preview" src="" alt="Uploaded preview" style="display: none;">
+              {% endif %}
+            </div>
+
+            <div>
+              <span class="badge">SHA-256 Verified</span>
+              <span class="badge">Secure Upload</span>
+
+              <p><strong>Prediction:</strong> {{ prediction if prediction else "Pending" }}</p>
+              <p><strong>Confidence:</strong> {{ confidence if confidence else "0" }}%</p>
+
+
+              <p><strong>Text Detected:</strong>
+                {% if text_detected %}
+                  {{ text_detected }}
+                {% else %}
+                  N/A
+                {% endif %}
+              </p>
+
+              <p><strong>Landmark:</strong>
+                {% if landmark and landmark != 'None' %}
+                  {{ landmark }}
+                {% else %}
+                  N/A
+                {% endif %}
+              </p>
+              {% if landmark_error %}
+                <p><strong>Landmark Error:</strong> {{ landmark_error }}</p>
+              {% endif %}
+
+              <p><strong>Scene/Region:</strong>
+                {% if scene_guess and scene_guess != 'unknown' %}
+                  {{ scene_guess }}
+                {% else %}
+                  N/A
+                {% endif %}
+              </p>
+              <p><strong>Scene Confidence:</strong>
+                {% if scene_confidence is not none %}
+                  {{ (scene_confidence * 100) | round(2) }}%
+                {% else %}
+                  N/A
+                {% endif %}
+              </p>
+
+              <p><strong>Distance from Border:</strong> 
+                {% if distance_from_border is not none %}
+                  {{ distance_from_border }} km
+                {% else %}
+                  N/A
+                {% endif %}
+              </p>
+              <p><strong>Nearest Country:</strong> 
+                {% if nearest_country %}
+                  {{ nearest_country }}
+                {% else %}
+                  N/A
+                {% endif %}
+              </p>
+
+                <p><strong>Latitude:</strong> 
+                  {% if latitude is not none %}
+                    {{ latitude }}
+                  {% else %}
+                    N/A
+                  {% endif %}
+                </p>
+                <p><strong>Longitude:</strong> 
+                  {% if longitude is not none %}
+                    {{ longitude }}
+                  {% else %}
+                    N/A
+                  {% endif %}
+                </p>
+
+              {% set lvl = threat_level if threat_level else "NONE" %}
+              <p>
+                <strong>Threat Level:</strong>
+                <span class="
+                  {% if lvl == 'REVIEW REQUIRED' %}threat-review
+                  {% elif lvl == 'HIGH' %}threat-high
+                  {% elif lvl == 'MEDIUM' %}threat-medium
+                  {% elif lvl == 'LOW' %}threat-low
+                  {% else %}threat-none{% endif %}
+                ">
+                  {{ lvl }}
+                </span>
+              </p>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="processingScreen" class="processing-screen" aria-hidden="true">
+    <div class="processing-grid"></div>
+    <div class="processing-scan"></div>
+    <div class="processing-panel">
+      <div class="processing-title">Processing Signal Feed</div>
+      <div id="processingLogs" class="processing-terminal"></div>
+    </div>
+  </div>
+
+  <div id="coordinateScreen" class="coordinate-screen" aria-hidden="true">
+    <div class="radar">
+      <div class="ring ring1 rotate"></div>
+      <div class="ring ring2 rotate-reverse"></div>
+      <div class="ring ring3"></div>
+      <div class="sweep"></div>
+      <div class="pulse"></div>
+      <div class="crosshair"></div>
+      <div class="target-box"></div>
+      <div class="text">
+        <div id="targetText">TARGET LOCKED</div>
+        <div id="coords"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="mapScreen" class="map-screen" aria-hidden="true">
+    <div class="map-shell">
+      <div id="globeMap" class="map-canvas"></div>
+      <div class="map-reticle"></div>
+      <div class="map-label">SATELLITE ACQUISITION</div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='vendor/maplibre/maplibre-gl.js', v='3.6.2') }}"></script>
+  <script>
+    const dropZone = document.getElementById("dropZone");
+    const fileInput = document.getElementById("fileInput");
+    const preview = document.getElementById("preview");
+    const uploadForm = document.querySelector("form");
+    const processingScreen = document.getElementById("processingScreen");
+    const processingLogs = document.getElementById("processingLogs");
+    const coordinateScreen = document.getElementById("coordinateScreen");
+    const coords = document.getElementById("coords");
+    const mapScreen = document.getElementById("mapScreen");
+    let processingTimer = null;
+    let processingSubmitTimer = null;
+    let isSubmitting = false;
+    const PROCESSING_DURATION_MS = 1600;
+    const MAP_REVEAL_DURATION_MS = 2500;
+    const COORDINATE_REVEAL_DELAY_MS = 0;
+    const MAPTILER_KEY = "ZPY79gWBS40IL0vvqh8c";
+    let globeMap = null;
+    let mapMarker = null;
+    const maplibreReady = Promise.resolve();
+
+    if (dropZone && fileInput) {
+      ["dragenter", "dragover"].forEach((eventName) => {
+        dropZone.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          dropZone.classList.add("dragover");
+        });
+      });
+
+      ["dragleave", "drop"].forEach((eventName) => {
+        dropZone.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          dropZone.classList.remove("dragover");
+        });
+      });
+
+      dropZone.addEventListener("drop", (e) => {
+        const files = e.dataTransfer.files;
+        if (files && files.length > 0) {
+          fileInput.files = files;
+          showPreview(files[0]);
+        }
+      });
+
+      fileInput.addEventListener("change", () => {
+        if (fileInput.files && fileInput.files[0]) {
+          showPreview(fileInput.files[0]);
+        }
+      });
+    }
+
+    function showPreview(file) {
+      if (!preview) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        preview.src = e.target.result;
+        preview.style.display = "block";
+      };
+      reader.readAsDataURL(file);
+    }
+
+    const logMessages = [
+      "Initializing geo-parser...",
+      "Extracting metadata...",
+      "Running AI inference...",
+      "Estimating coordinates...",
+      "Cross-checking borders...",
+      "Assembling response payload...",
+      "Handshake: ai-core@edge.node -> ok",
+      "Opening secure channel: TLSv1.3",
+      "Vectorize(image) -> tensor[1,3,224,224]",
+      "Normalize(mean=0.481, std=0.268)",
+      "clip.encode_image(tensor).detach()",
+      "logits = similarity(image, labels)",
+      "softmax(logits) -> probabilities",
+      "if confidence < 0.60: mark=review",
+      "[INFO] image_hash = sha256(payload)",
+      "[INFO] exif = parse_exif(stream)",
+      "[INFO] scene = clip.infer(labels)",
+      "[INFO] ocr = tesseract.extract()",
+      "[INFO] normalize(image) -> RGB",
+      "[INFO] db.insert(logs)",
+    ];
+
+    function startProcessingUI() {
+      if (!processingScreen || !processingLogs) return;
+      processingScreen.classList.add("is-visible");
+      processingScreen.setAttribute("aria-hidden", "false");
+      processingLogs.innerHTML = "";
+
+      let index = 4;
+      const step = () => {
+        if (!processingLogs) return;
+        const line = document.createElement("div");
+        line.className = "processing-log-line";
+        line.textContent = logMessages[index % logMessages.length];
+        processingLogs.appendChild(line);
+        processingLogs.scrollTop = processingLogs.scrollHeight;
+        index += 1;
+        processingTimer = window.setTimeout(step, 320);
+      };
+
+      step();
+    }
+
+    function stopProcessingUI() {
+      if (!processingScreen) return;
+      processingScreen.classList.remove("is-visible");
+      processingScreen.setAttribute("aria-hidden", "true");
+      if (processingTimer) {
+        window.clearTimeout(processingTimer);
+        processingTimer = null;
+      }
+      if (processingSubmitTimer) {
+        window.clearTimeout(processingSubmitTimer);
+        processingSubmitTimer = null;
+      }
+    }
+
+    function showCoordinateReveal(lat, lon) {
+      stopProcessingUI();
+      if (!coordinateScreen || !coords) {
+        return;
+      }
+
+      coordinateScreen.classList.add("is-visible");
+      coordinateScreen.setAttribute("aria-hidden", "false");
+      coords.textContent = "";
+
+      const text = `LAT: ${lat}\nLON: ${lon}`;
+      let index = 0;
+
+      const typeNext = () => {
+        if (index < text.length) {
+          coords.textContent += text.charAt(index);
+          index += 1;
+          window.setTimeout(typeNext, 40);
+        } else if (typeof window.onCoordinatesDisplayed === "function") {
+          window.onCoordinatesDisplayed(lat, lon);
+        }
+      };
+
+      window.setTimeout(typeNext, 500);
+    }
+
+    function hideCoordinateReveal() {
+      if (!coordinateScreen) {
+        return;
+      }
+      coordinateScreen.classList.remove("is-visible");
+      coordinateScreen.setAttribute("aria-hidden", "true");
+    }
+
+    function warmMapAssets(lat, lon) {
+      return maplibreReady.then(() => {
+        if (!window.maplibregl) {
+          throw new Error("MapLibre unavailable");
+        }
+        if (!globeMap) {
+          globeMap = new window.maplibregl.Map({
+            container: "globeMap",
+            style: `https://api.maptiler.com/maps/satellite/style.json?key=${MAPTILER_KEY}`,
+            center: [0, 20],
+            zoom: 1.4,
+            pitch: 25,
+            bearing: -20,
+            antialias: true,
+          });
+          globeMap.addControl(new window.maplibregl.NavigationControl({
+            showZoom: false,
+            showCompass: false,
+          }));
+
+          globeMap.on("load", () => {
+            globeMap.setProjection({ name: "globe" });
+            if (globeMap.setFog) {
+              globeMap.setFog({
+                "range": [0.5, 8],
+                "color": "rgba(3, 8, 14, 0.9)",
+                "high-color": "rgba(30, 64, 84, 0.6)",
+                "space-color": "rgba(0, 0, 0, 1)",
+                "horizon-blend": 0.2,
+              });
+            }
+          });
+        }
+
+        if (globeMap) {
+          const target = [Number(lon), Number(lat)];
+          if (mapMarker) {
+            mapMarker.remove();
+          }
+          mapMarker = new window.maplibregl.Marker({ color: "#ff3b3b" })
+            .setLngLat(target)
+            .addTo(globeMap);
+        }
+      });
+    }
+
+    function showMapReveal(lat, lon) {
+      if (!mapScreen) {
+        return;
+      }
+      mapScreen.classList.add("is-visible");
+      mapScreen.setAttribute("aria-hidden", "false");
+
+      warmMapAssets(lat, lon)
+        .then(() => {
+          if (globeMap) {
+            const target = [Number(lon), Number(lat)];
+            window.setTimeout(() => {
+              globeMap.flyTo({
+                center: target,
+                zoom: 6.2,
+                speed: 0.8,
+                curve: 1.4,
+                easing: (t) => t,
+              });
+            }, 200);
+          }
+        })
+        .catch(() => {
+          hideMapReveal();
+        });
+    }
+
+    function hideMapReveal() {
+      if (!mapScreen) {
+        return;
+      }
+      mapScreen.classList.remove("is-visible");
+      mapScreen.setAttribute("aria-hidden", "true");
+    }
+
+    if (uploadForm) {
+      uploadForm.addEventListener("submit", (event) => {
+        if (isSubmitting) {
+          return;
+        }
+        event.preventDefault();
+        try {
+          window.sessionStorage.setItem("runReveal", "1");
+        } catch (error) {
+          // Ignore storage errors.
+        }
+        startProcessingUI();
+        processingSubmitTimer = window.setTimeout(() => {
+          isSubmitting = true;
+          uploadForm.submit();
+        }, PROCESSING_DURATION_MS);
+      });
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const coordData = document.getElementById("coordData");
+      if (!coordData) return;
+      const lat = coordData.getAttribute("data-lat");
+      const lon = coordData.getAttribute("data-lon");
+      let shouldRunReveal = false;
+      try {
+        shouldRunReveal = window.sessionStorage.getItem("runReveal") === "1";
+      } catch (error) {
+        shouldRunReveal = false;
+      }
+      if (lat && lon && shouldRunReveal) {
+        try {
+          window.sessionStorage.removeItem("runReveal");
+        } catch (error) {
+          // Ignore storage errors.
+        }
+        warmMapAssets(lat, lon);
+        window.setTimeout(() => {
+          showCoordinateReveal(lat, lon);
+          window.setTimeout(() => {
+            hideCoordinateReveal();
+            showMapReveal(lat, lon);
+            window.setTimeout(() => {
+              hideMapReveal();
+            }, MAP_REVEAL_DURATION_MS);
+          }, 2200);
+        }, COORDINATE_REVEAL_DELAY_MS);
+      }
+    });
+
+    window.startProcessingUI = startProcessingUI;
+    window.stopProcessingUI = stopProcessingUI;
+    window.showCoordinateReveal = showCoordinateReveal;
+    window.hideCoordinateReveal = hideCoordinateReveal;
+    window.showMapReveal = showMapReveal;
+    window.hideMapReveal = hideMapReveal;
+  </script>
+  <script src="{{ url_for('static', filename='js/system_alert.js') }}" defer></script>
+</body>
+</html>

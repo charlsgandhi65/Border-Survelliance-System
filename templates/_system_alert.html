@@ -1,0 +1,10 @@
+{% if system_alert %}
+  <section class="card system-alert system-alert-high" data-system-alert="high" data-alert-key="{{ system_alert.timestamp }}|{{ system_alert.user }}|{{ system_alert.prediction }}" data-alert-sound="1">
+    <button type="button" class="system-alert-close" aria-label="Dismiss alert">&times;</button>
+    <strong>HIGH THREAT ALERT</strong>
+    <p>
+      Latest detection: {{ system_alert.prediction }} by {{ system_alert.user }}
+      at {{ system_alert.timestamp }} with {{ system_alert.confidence }}% confidence.
+    </p>
+  </section>
+{% endif %}

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard | AI Border Surveillance</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">🛡️ Border AI Console</div>
+      <a class="nav-link active" href="{{ url_for('dashboard') }}">Dashboard</a>
+      <a class="nav-link" href="/upload_page">Upload Image</a>
+      {% if user_role == "admin" %}
+      <a class="nav-link" href="/logs">Incident Logs</a>
+      {% endif %}
+      <a class="nav-link" href="{{ url_for('logout') }}">Logout</a>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <strong>Cybersecurity Monitoring Dashboard</strong>
+        <span>{{ user_name if user_name else "Operator" }} ({{ user_role if user_role else "operator" }})</span>
+      </header>
+
+      <main class="content">
+        {% include '_system_alert.html' %}
+
+        {% if error %}
+          <section class="card" style="margin-bottom: 16px; border-left: 4px solid #b42318;">
+            <p style="margin: 0; color: #b42318;">{{ error }}</p>
+          </section>
+        {% endif %}
+        <section class="card status" style="margin-bottom: 16px;">
+          <h2 class="title" style="margin-bottom: 4px;">Welcome, {{ user_name if user_name else "Operator" }}</h2>
+          <p class="subtitle" style="margin: 0;">AI Border Surveillance System is online.</p>
+        </section>
+
+        <section class="grid">
+          <article class="card status">
+            <span>System Status</span>
+            <strong class="ok">System Active</strong>
+          </article>
+          <article class="card status">
+            <span>AI Model</span>
+            <strong class="ok">Model Loaded</strong>
+          </article>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="{{ url_for('static', filename='js/system_alert.js') }}" defer></script>
+</body>
+</html>

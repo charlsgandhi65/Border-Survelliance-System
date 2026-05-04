@@ -1,0 +1,9 @@
+login:http://127.0.0.1:5000/login
+upload: http://127.0.0.1:5000/upload
+
+Local Access:
+
+http://127.0.0.1:5000 (localhost)
+http://10.74.96.79:5000 (local network access)
+
+Phising and Geo location

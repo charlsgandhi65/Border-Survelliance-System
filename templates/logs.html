@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Logs | AI Border Surveillance</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">🛡️ Border AI Console</div>
+      <a class="nav-link" href="{{ url_for('dashboard') }}">Dashboard</a>
+      <a class="nav-link" href="/upload_page">Upload Image</a>
+      <a class="nav-link active" href="/logs">Incident Logs</a>
+      <a class="nav-link" href="{{ url_for('logout') }}">Logout</a>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <strong>Incident Administration</strong>
+        <span>Admin View</span>
+      </header>
+
+      <main class="content">
+        {% include '_system_alert.html' %}
+
+        <section class="card" style="padding: 18px;">
+          <table>
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Prediction</th>
+                <th>Confidence</th>
+                <th>Threat Level</th>
+                <th>Timestamp</th>
+                 <th>Distance from Border (km)</th>
+                 <th>Nearest Country</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for log in logs %}
+                <tr class="{% if log.threat_level == 'REVIEW REQUIRED' %}review-row{% elif log.threat_level == 'HIGH' %}high-row{% elif log.threat_level == 'MEDIUM' %}medium-row{% elif log.threat_level == 'LOW' %}low-row{% else %}none-row{% endif %}">
+                  <td>{{ log.user }}</td>
+                  <td>{{ log.prediction }}</td>
+                  <td>{{ log.confidence }}%</td>
+                  <td>
+                    <span class="
+                      {% if log.threat_level == 'REVIEW REQUIRED' %}threat-review
+                      {% elif log.threat_level == 'HIGH' %}threat-high
+                      {% elif log.threat_level == 'MEDIUM' %}threat-medium
+                      {% elif log.threat_level == 'LOW' %}threat-low
+                      {% else %}threat-none{% endif %}
+                    ">
+                      {{ log.threat_level }}
+                    </span>
+                  </td>
+                  <td>{{ log.timestamp }}</td>
+                    <td>{% if log.distance_from_border is not none %}{{ log.distance_from_border }}{% else %}N/A{% endif %}</td>
+                    <td>{% if log.nearest_country %}{{ log.nearest_country }}{% else %}N/A{% endif %}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="{{ url_for('static', filename='js/system_alert.js') }}" defer></script>
+</body>
+</html>
